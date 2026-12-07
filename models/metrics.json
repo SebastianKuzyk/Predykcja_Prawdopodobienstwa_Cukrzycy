@@ -1,0 +1,67 @@
+{
+  "selected": "LogisticRegression",
+  "selected_label": "Regresja logistyczna",
+  "selection_metric": "roc_auc_cv",
+  "features": [
+    "fasting_glucose_mg_dl",
+    "insulin_resistance_index",
+    "bmi",
+    "systolic_bp",
+    "hba1c_percent",
+    "two_hour_glucose_mg_dl",
+    "age",
+    "waist_circumference_cm",
+    "fasting_insulin_uIU_ml",
+    "random_glucose_mg_dl"
+  ],
+  "target": "diabetes_status",
+  "rows": 75538,
+  "train_size": 60430,
+  "test_size": 15108,
+  "cv_folds": 5,
+  "random_state": 42,
+  "hyperparameters": {
+    "logreg_c": 1.0,
+    "forest_n_estimators": 200,
+    "forest_max_depth": 6
+  },
+  "models": [
+    {
+      "algorithm": "LogisticRegression",
+      "label": "Regresja logistyczna",
+      "holdout": {
+        "accuracy": 0.8142043950225046,
+        "precision": 0.779889152810768,
+        "recall": 0.46671404880360107,
+        "f1": 0.5839632429227805,
+        "roc_auc": 0.7932958084391601
+      },
+      "cv": {
+        "accuracy": 0.8146781399966903,
+        "precision": 0.7748741747017556,
+        "recall": 0.47462244595795083,
+        "f1": 0.5886292529524113,
+        "roc_auc": 0.7916145140070519
+      }
+    },
+    {
+      "algorithm": "RandomForest",
+      "label": "Las losowy",
+      "holdout": {
+        "accuracy": 0.811953931691819,
+        "precision": 0.7956298200514139,
+        "recall": 0.43994314143567875,
+        "f1": 0.5665903890160183,
+        "roc_auc": 0.7891673672037491
+      },
+      "cv": {
+        "accuracy": 0.8114181697832201,
+        "precision": 0.7854473714640934,
+        "recall": 0.44737933076695297,
+        "f1": 0.5700010317609274,
+        "roc_auc": 0.7891305435141365
+      }
+    }
+  ],
+  "trained_at": "2026-12-07T14:25:57+00:00"
+}

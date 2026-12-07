@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}Nowa predykcja{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 mb-2">Ryzyko cukrzycy</h1>
+    <p class="text-muted mb-0">
+      Wpisz podstawowe parametry zdrowotne. Model oszacuje prawdopodobieństwo cukrzycy i zapisze to zapytanie.
+    </p>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+  {% if notice %}
+    <div class="alert alert-success" role="status">{{ notice }}</div>
+  {% endif %}
+  {% if warnings %}
+    <div class="alert alert-warning" role="status">
+      {% for warning in warnings %}
+        <div>{{ warning }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if result %}
+    <section class="card mb-4" id="wynik">
+      <div class="card-body">
+        <h2 class="h4 mb-3">Wynik predykcji</h2>
+        <div class="risk-banner {{ result.risk_badge }}" role="status">{{ result.risk_label }}</div>
+        <p class="small text-muted mt-2 mb-4">
+          Najpierw przeczytaj ocenę słowną. Sam procent łatwo źle odczytać.
+        </p>
+        <div class="row align-items-center g-4">
+          <div class="col-md-4 text-center">
+            <div
+              class="gauge"
+              style="--p: {{ result.probability_percent }}; --c: {{ result.risk_color }};"
+              role="img"
+              aria-label="Prawdopodobieństwo {{ result.probability_percent }} procent"
+            >
+              <span>{{ "%.1f"|format(result.probability_percent) }}%</span>
+            </div>
+          </div>
+          <div class="col-md-8">
+            <p class="mb-2">{{ result.classification_label }}</p>
+            <p class="text-muted mb-3">
+              Minimalne ryzyko jest poniżej 20%, niskie od 20% do poniżej 40%, średnie od 40% do poniżej 60%,
+              duże od 60% do poniżej 80%, a wysokie od 80%. Klasa dodatnia zaczyna się od prawdopodobieństwa 50%.
+            </p>
+            <p class="small text-muted mb-0">Wpis zapisano w historii pod numerem {{ result.id }}.</p>
+          </div>
+        </div>
+        {% if explanations %}
+          <div class="mt-4">
+            <h3 class="h5">Wpływ cech (SHAP)</h3>
+            <p class="small text-muted">
+              Wartość dodatnia podnosi wynik modelu, ujemna go obniża. Długość paska pokazuje siłę wpływu tej cechy w tym zapytaniu.
+            </p>
+            <ul class="list-unstyled mb-0 shap-list">
+              {% for item in explanations %}
+                <li class="shap-row">
+                  <span class="shap-label">{{ item.label }}</span>
+                  <span class="shap-value">{{ "%+.3f"|format(item.value) }}</span>
+                  <span class="shap-track" aria-hidden="true">
+                    <span class="shap-bar {{ item.direction }}" style="width: {{ item.width }}%"></span>
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <section class="card">
+        <div class="card-body">
+          <h2 class="h5 mb-3">Parametry zdrowotne</h2>
+          <form method="post" action="/" autocomplete="off">
+            <div class="row g-3">
+              {% for field in fields %}
+                <div class="col-md-6">
+                  {% set current = ((form[field.name] ~ "")|replace(",", ".")) if field.name in form else "" %}
+                  {% if field.choices %}
+                    <div class="field-label">
+                      <label class="form-label" for="{{ field.name }}">{{ field.label }}</label>
+                      <span class="info-tip">
+                        <button
+                          type="button"
+                          class="info-tip-button"
+                          aria-describedby="{{ field.name }}-help"
+                          aria-label="Co oznaczają poziomy 0, 1, 2 i 3"
+                        >i</button>
+                        <span class="info-tip-panel" id="{{ field.name }}-help" role="tooltip">
+                          <strong class="info-tip-title">Wagi genetyczne</strong>
+                          <ul class="info-tip-list">
+                            {% for choice in field.choices %}
+                              <li>
+                                <strong>{{ choice.level }} — {{ choice.title }}</strong>
+                                <span>Waga {{ choice.weight_label }}. {{ choice.who }}</span>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                        </span>
+                      </span>
+                    </div>
+                    <select class="form-select" id="{{ field.name }}" name="{{ field.name }}" required>
+                      <option value="" {% if current == "" %}selected{% endif %} disabled>Wybierz poziom</option>
+                      {% for choice in field.choices %}
+                        <option
+                          value="{{ choice.level }}"
+                          data-weight="{{ choice.weight_label }}"
+                          {% if current == choice.level|string %}selected{% endif %}
+                        >{{ choice.level }} — {{ choice.title }}</option>
+                      {% endfor %}
+                    </select>
+                  {% else %}
+                    <label class="form-label" for="{{ field.name }}">
+                      {{ field.label }}
+                      {% if field.unit %}<span class="text-muted">({{ field.unit }})</span>{% endif %}
+                    </label>
+                    <input
+                      class="form-control"
+                      type="number"
+                      id="{{ field.name }}"
+                      name="{{ field.name }}"
+                      min="{{ field.min }}"
+                      max="{{ field.max }}"
+                      step="{{ field.step }}"
+                      value="{{ form[field.name] if field.name in form else '' }}"
+                      required
+                    >
+                  {% endif %}
+                  <div class="form-text">{{ field.hint }}</div>
+                </div>
+              {% endfor %}
+            </div>
+            <p class="text-muted small mt-3 mb-0">
+              Wartość 0 albo pusta komórka w którymkolwiek z tych pól wyklucza osobę,
+              także gdy zero oznacza tylko brak pomiaru. Takich wartości nie uzupełnia mediana.
+            </p>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+              <button type="submit" class="btn btn-teal">Oblicz ryzyko</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="fillExample('niskie')">
+                Przykład niskiego ryzyka
+              </button>
+              <button type="button" class="btn btn-outline-secondary" onclick="fillExample('wysokie')">
+                Przykład wysokiego ryzyka
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-4">
+      <section class="card mb-4">
+        <div class="card-body">
+          <h2 class="h5">Modele</h2>
+          <p class="small text-muted">
+            Regresja logistyczna i las losowy uczą się na pliku <code>diabetes_dataset.csv</code>.
+            Cel to wykrycie cukrzycy, bez rozróżniania typu.
+            Potok usuwa osoby z zerem albo z pustą komórką i standaryzuje cechy.
+            Wygrywa model z wyższym ROC AUC z walidacji krzyżowej.
+          </p>
+          {% if metrics and metrics.selected_label %}
+            <p class="small mb-0">Do predykcji służy: <strong>{{ metrics.selected_label }}</strong>.</p>
+          {% else %}
+            <p class="small text-muted mb-0">Brak zapisanych metryk modelu.</p>
+          {% endif %}
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-body">
+          <h2 class="h5">Hiperparametry</h2>
+          <p class="small text-muted">Zapisanie przelicza oba modele i wybiera lepszy.</p>
+          <form method="post" action="/model">
+            <div class="mb-2">
+              <label class="form-label" for="logreg_c">C regresji logistycznej</label>
+              <input class="form-control" type="number" id="logreg_c" name="logreg_c" min="0.01" max="100" step="any" value="{{ hyperparameters.logreg_c }}" required>
+            </div>
+            <div class="mb-2">
+              <label class="form-label" for="forest_n_estimators">Liczba drzew</label>
+              <input class="form-control" type="number" id="forest_n_estimators" name="forest_n_estimators" min="50" max="400" step="1" value="{{ hyperparameters.forest_n_estimators }}" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="forest_max_depth">Maksymalna głębokość lasu</label>
+              <input class="form-control" type="number" id="forest_max_depth" name="forest_max_depth" min="2" max="20" step="1" value="{{ hyperparameters.forest_max_depth }}" required>
+            </div>
+            <button type="submit" class="btn btn-outline-secondary">Przelicz modele</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% if metrics and metrics.models %}
+    <section class="card mt-4">
+      <div class="card-body">
+        <h2 class="h5">Porównanie modeli</h2>
+        <p class="small text-muted">
+          Podział 80/20 ({{ metrics.test_size }} z {{ metrics.rows }} wierszy) oraz {{ metrics.cv_folds }}-krotna walidacja krzyżowa na części uczącej.
+          Do predykcji służy model nauczony ponownie na wszystkich wierszach.
+        </p>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Dokładność</th>
+                <th>Precyzja</th>
+                <th>Czułość</th>
+                <th>F1</th>
+                <th>ROC AUC</th>
+                <th>ROC AUC (CV)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for model in metrics.models %}
+                <tr{% if model.algorithm == metrics.selected %} class="table-active"{% endif %}>
+                  <td>
+                    {{ model.label }}
+                    {% if model.algorithm == metrics.selected %}<span class="badge text-bg-success">wybrany</span>{% endif %}
+                  </td>
+                  <td>{{ "%.1f"|format(model.holdout.accuracy * 100) }}%</td>
+                  <td>{{ "%.1f"|format(model.holdout.precision * 100) }}%</td>
+                  <td>{{ "%.1f"|format(model.holdout.recall * 100) }}%</td>
+                  <td>{{ "%.1f"|format(model.holdout.f1 * 100) }}%</td>
+                  <td>{{ "%.3f"|format(model.holdout.roc_auc) }}</td>
+                  <td>{{ "%.3f"|format(model.cv.roc_auc) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="card mt-4" id="csv">
+    <div class="card-body">
+      <h2 class="h5">Nowe przypadki z pliku CSV</h2>
+      <p class="small text-muted mb-3">
+        Kolumny: fasting_glucose_mg_dl, insulin_resistance_index, bmi, systolic_bp, hba1c_percent,
+        two_hour_glucose_mg_dl, age, waist_circumference_cm, fasting_insulin_uIU_ml, random_glucose_mg_dl.
+        Wiersz z zerem albo z pustą komórką w którejkolwiek kolumnie jest pomijany.
+      </p>
+      <form method="post" action="/csv" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="hidden" name="next" value="home">
+        <input class="form-control" type="file" name="file" accept=".csv,text/csv" required>
+        <button type="submit" class="btn btn-teal">Wczytaj CSV</button>
+      </form>
+    </div>
+  </section>
+
+  <script>
+    const examples = {{ examples | tojson }};
+
+    function fillExample(name) {
+      const values = examples[name];
+    Object.entries(values).forEach(([key, value]) => {
+      const input = document.getElementById(key);
+      if (!input) {
+        return;
+      }
+      if (input.tagName === "SELECT") {
+        const options = [...input.options].filter((option) => option.dataset.weight !== undefined);
+        const nearest = options.reduce((best, option) => {
+          const diff = Math.abs(Number(option.dataset.weight) - Number(value));
+          return diff < best.diff ? { option, diff } : best;
+        }, { option: null, diff: Infinity });
+        if (nearest.option) {
+          input.value = nearest.option.value;
+        }
+        return;
+      }
+      input.value = value;
+    });
+    }
+  </script>
+{% endblock %}

@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_cache.zip
+.mypy_cache/
+dokumentacja-podglad/
+data/*.db
+models/*.joblib
+diabetes_dataset.csv
