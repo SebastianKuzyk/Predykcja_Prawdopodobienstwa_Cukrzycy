@@ -9,4 +9,3 @@ __pycache__/
 dokumentacja-podglad/
 data/*.db
 models/*.joblib
-diabetes_dataset.csv
